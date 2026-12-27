@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#224558">
+  <title>海风邮局 · Seabreeze Airmail</title>
+  <link rel="stylesheet" href="airmail.css">
+  <script defer src="flight.js"></script>
+  <script defer src="seascape.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body data-screen="home">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 6 9 7 9-7M3 18l6-6m12 6-6-6"/></symbol>
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+    <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+    <symbol id="send" viewBox="0 0 24 24"><path d="m2 10 20-8-7 20-5-8zM10 14 22 2"/></symbol>
+    <symbol id="save" viewBox="0 0 24 24"><path d="M12 2v14m-5-5 5 5 5-5M3 15v6h18v-6"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m12 1 3.4 7 7.6 1.2-5.5 5.4 1.3 7.6L12 18.6l-6.8 3.6 1.3-7.6L1 9.2 8.6 8z"/></symbol>
+  </svg>
+  <canvas id="world" aria-label="海风邮局海岛投递游戏"></canvas>
+  <header>
+    <a id="lobby" href="../../index.html#seabreeze"><svg><use href="#back"/></svg>游戏大厅</a>
+    <div id="stats" hidden>
+      <b id="score">0</b>
+      <span><svg><use href="#mail"/></svg><i id="count"></i></span>
+      <span><svg><use href="#star"/></svg><i id="collected"></i></span>
+    </div>
+    <div id="progress" hidden><span id="destination"></span><div id="rail"></div></div>
+    <div class="tools">
+      <button id="audio" class="round" aria-label="关闭声音" title="关闭声音"><svg><use href="#sound"/></svg></button>
+      <button id="guide" class="round" aria-label="玩法说明" title="玩法说明">?</button>
+      <button id="pauseGame" class="round" aria-label="暂停" title="暂停 (Esc)" hidden><svg><use href="#pause"/></svg></button>
+    </div>
+  </header>
+
+  <main id="home">
+    <div id="brand">
+      <div class="wordmark"><span></span><svg><use href="#mail"/></svg><span></span></div>
+      <h1>海风邮局</h1>
+      <div class="english">SEABREEZE AIRMAIL</div>
+    </div>
+    <section id="dispatch" class="paper" aria-label="选择航线">
+      <div class="pick">
+        <button id="prev" class="arrow" aria-label="上一条航线"><svg><use href="#back"/></svg></button>
+        <div aria-live="polite">
+          <div class="index" id="index"></div>
+          <h2 id="route"></h2>
+          <div id="detail"></div>
+        </div>
+        <button id="next" class="arrow" aria-label="下一条航线"><svg class="flip"><use href="#back"/></svg></button>
+      </div>
+      <button class="primary" id="start"><svg><use href="#send"/></svg>出发投递</button>
+      <div class="record"><span id="best"></span><span id="stars"></span></div>
+    </section>
+    <div id="tagline">沿着海风，送一封远方的信。</div>
+  </main>
+
+  <section id="controls" hidden>
+    <div id="tip"></div>
+    <button id="drop"><svg><use href="#mail"/></svg><span id="dropText">投信</span><kbd>空格</kbd></button>
+  </section>
+
+  <dialog id="help" class="paper">
+    <div class="kicker">PILOT'S GUIDE</div>
+    <h2>飞行指南</h2>
+    <ol>
+      <li><b>沿途收邮票</b>飞机自动向前。上下移动鼠标、按 ↑ ↓ 或 W S 控制高度，触屏可拖动。</li>
+      <li><b>看准落点</b>虚线末端是预计落点。信会继续往前飞，风和船速也会影响投递时机。</li>
+      <li><b>绿灯投信</b>看到绿色提示，单击、按空格或点「投信」。每站一封，越靠近中心得分越高。</li>
+    </ol>
+    <p>送达 40% 得一星，70% 得两星。全部送达并收集至少一半邮票，拿下三星！</p>
+    <button class="primary" id="gotIt">知道了</button>
+  </dialog>
+  <dialog id="paused" class="paper">
+    <div class="kicker">FLIGHT PAUSED</div>
+    <h2>稍作停留</h2>
+    <p>上下移动鼠标或按方向键调整高度。看到绿色提示后，点一下或按空格投信。</p>
+    <button class="primary" id="resume">继续飞行</button>
+    <div class="actions"><button id="reset">重飞本航线</button><button id="quit">返回邮局</button></div>
+  </dialog>
+  <dialog id="results" class="paper">
+    <div class="kicker" id="report"></div>
+    <h2 id="headline"></h2>
+    <canvas id="card" width="1200" height="760" aria-label="本次投递的纪念明信片"></canvas>
+    <p id="summary"></p>
+    <button class="primary" id="again">再飞一次</button>
+    <div class="actions"><button id="download"><svg><use href="#save"/></svg>保存明信片</button><button id="other">换条航线</button></div>
+  </dialog>
+  <noscript>请启用 JavaScript 来运行海风邮局。</noscript>
+</body>
+</html>

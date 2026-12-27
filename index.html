@@ -179,6 +179,14 @@
         radial-gradient(circle at 50% 50%, rgba(8, 12, 20, 0.9) 0 14%, transparent 15%),
         linear-gradient(160deg, #050b14, #0a1524 55%, #03060c);
     }
+    #seabreeze { grid-column: 1 / -1; }
+    #seabreeze .art {
+      background: #367b91 url("./games/seabreeze/cover.jpg") center 48% / cover;
+    }
+    @media (min-width: 580px) {
+      #seabreeze { display: grid; grid-template-columns: 45% 1fr; }
+      #seabreeze .art { height: 100%; min-height: 214px; }
+    }
     .body { padding: 16px 18px 20px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
     .body h2 {
       margin: 0;
@@ -406,6 +414,21 @@
             <span class="chip">解压模式</span>
             <span class="chip">结构破坏</span>
             <span class="chip">成绩单</span>
+          </div>
+          <span class="play">开始游玩 →</span>
+        </div>
+      </a>
+
+      <a class="card" id="seabreeze" href="./games/seabreeze/index.html">
+        <div class="art"><span class="tag">AIR MAIL</span></div>
+        <div class="body">
+          <h2>海风邮局 · Seabreeze Airmail</h2>
+          <p>开着红色水上飞机，穿过晚霞、晴空和星夜。沿途收邮票，算准风向和船速投下信件，返航时带走一张有回信的明信片。</p>
+          <div class="meta">
+            <span class="chip">3 条航线</span>
+            <span class="chip">约 45 秒</span>
+            <span class="chip">触屏</span>
+            <span class="chip">离线可玩</span>
           </div>
           <span class="play">开始游玩 →</span>
         </div>
