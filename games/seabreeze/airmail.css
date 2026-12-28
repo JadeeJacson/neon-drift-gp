@@ -95,6 +95,12 @@ h1 {
   font-size: 1.18em; font-weight: 800; gap: .65em; letter-spacing: .12em;
 }
 #start { width: 87% }
+.difficulty {
+  width: 87%; margin: 0 auto .75em; display: flex; padding: 3px;
+  background: #eae0c9; border-radius: 8px;
+}
+.difficulty button { flex: 1; min-height: 32px; font-size: .92em; border-radius: 6px }
+.difficulty [aria-pressed="true"] { color: var(--paper); background: var(--ink) }
 .primary:hover { background: #ec4a2f }
 .record { display: flex; justify-content: center; align-items: center; font-size: .83em; margin: 1.26em auto 1.1em; font-weight: 600; gap: 1em; color: #516775 }
 #stars { display: flex; gap: .21em; color: #dbceb3 }
@@ -177,6 +183,9 @@ dialog p { margin: .8em 0 1.3em }
   #tagline { display: none }
 }
 @media (max-height: 420px) {
+  .difficulty { margin-bottom: .45em; padding: 2px }
+  .difficulty button { min-height: 26px }
+  #dispatch { bottom: 3% }
   #detail { display: none }
   #brand .wordmark { display: none }
   #results { width: min(580px, 95vw) }
@@ -187,6 +196,7 @@ dialog p { margin: .8em 0 1.3em }
   #results h2, #summary, #results .actions { margin: 3px 0 }
 }
 @media (max-height: 670px) and (max-aspect-ratio: 5/4) {
+  #dispatch { bottom: 3% }
   #brand { font-size: calc(var(--menu-width)*.18) }
   .pick { padding: .55em }
   .record { margin: 1em auto .6em }

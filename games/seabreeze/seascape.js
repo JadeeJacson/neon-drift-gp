@@ -401,7 +401,7 @@ const Seascape = (() => {
     function stopScene(f,stop,i) {
       const dx=offset(stop,f.t,f.route.speed), x=planeX+dx, y=stop.y;
       if(x < -218 || x>W+420) return;
-      const r=f.route.radius, active=f.target===stop, locked=active && f.guide?.hit;
+      const r=f.route.radius, active=f.target===stop, locked=active && f.guide?.cue;
       const done=stop.result!=='waiting';
       const color=done ? (stop.result==='miss'?'#5e5360':'#138a78') : locked?'#087e66':red;
       if(stop.boat) boat(x,y,stop.boat);
@@ -428,7 +428,8 @@ const Seascape = (() => {
       const yy = y - 64 + (done?0:Math.sin(time*4)*4);
       if (!done) path([x-10,yy+20,x,yy+35,x+10,yy+20],cream);
       badge(x,yy,22,color);
-      if(!done) envelope(x,yy,1.12);
+      if(!done && f.challenge && !stop.stamped) stamp(x,yy,.86);
+      else if(!done) envelope(x,yy,1.12);
       else if(stop.result==='miss') {
         path([x-7,yy-7,x+7,yy+7],cream,3);
         path([x+7,yy-7,x-7,yy+7],cream,3);
@@ -577,7 +578,7 @@ const Seascape = (() => {
         if (alpha<=0) return;
         c.save();
         c.globalAlpha=alpha;
-        const col=g.hit?jade:cream;
+        const col=g.cue?jade:cream;
         for(let i=0;i<18;i++) {
           const t=g.duration*(i+wrap(time*3.4,1))/18;
           const pos=point(g,t), x=planeX+pos.x;
@@ -600,8 +601,8 @@ const Seascape = (() => {
         oval(x,y,8,3.6,ink);
         const high = f.y+pad<166;
         const tx = high ? planeX+146 : planeX, ty = high ? f.y : f.y-62;
-        if(g.hit) label(tx,ty,112,'#087962',g.perfect?'正中！投信':'现在投信');
-        else if(g.ready && g.error>f.route.radius) label(tx,ty,102,ink,'已飞过');
+        if(g.cue) label(tx,ty,112,'#087962',g.perfect?'正中！投信':'现在投信');
+        else if(!f.challenge && g.ready && g.error>f.route.radius) label(tx,ty,102,ink,'已飞过');
         c.restore();
       }
     }

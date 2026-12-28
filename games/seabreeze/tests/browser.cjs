@@ -5,7 +5,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
-const entry = pathToFileURL(path.resolve(__dirname,'../index.html')).href;
+const entry = pathToFileURL(path.resolve(__dirname,process.env.AIRMAIL_STANDALONE ? '../海风邮局.html' : '../index.html')).href;
 const output = process.env.AIRMAIL_SHOTS;
 if (output) fs.mkdirSync(output,{recursive:true});
 
@@ -35,12 +35,39 @@ async function run(browser) {
       throw new Error('Timed out waiting for '+selector);
     };
   });
-  await page.goto(entry);
   const mode=()=>page.getAttribute('body','data-screen');
   const step=n=>page.evaluate(n=>window.step(n),n);
   const until=sel=>page.evaluate(s=>window.until(s),sel);
   const click=sel=>page.locator(sel).click();
   const press=key=>page.keyboard.press(key);
+  await page.goto(entry);
+  await page.evaluate(()=>localStorage.setItem('seabreeze.airmail.v1',JSON.stringify({
+    scores:[555,0,0], stars:[1,0,0], route:0
+  })));
+  await page.reload();
+  assert.equal(await page.getAttribute('#challenge','aria-pressed'),'true');
+  assert.equal(await page.locator('#stars .lit').count(),0);
+  await shot('challenge-menu');
+  await click('#start');
+  await step(47);
+  assert.equal(await page.getAttribute('#drop','class'),'ready');
+  await shot('challenge-aim');
+  await press('Space');
+  await until('#rail i:nth-child(2).miss');
+  assert.equal(await page.textContent('#count'),'1/7');
+  assert.equal(await page.locator('#rail .miss').count(),1);
+  await until('#rail i:nth-child(3).miss');
+  await step(270);
+  assert.ok(await page.isVisible('#results'));
+  await click('#other');
+  const registered=await page.textContent('#best');
+  assert.match(registered,/最佳 [1-9]/);
+  await click('#casual');
+  assert.equal(await page.textContent('#best'),'最佳 555 分');
+  assert.equal(await page.locator('#stars .lit').count(),1);
+  await click('#challenge');
+  assert.equal(await page.textContent('#best'),registered);
+  await click('#casual');
   assert.equal(await page.textContent('#route'),'橘子海');
   await click('#guide');
   assert.ok(await page.isVisible('#help'));
@@ -135,6 +162,8 @@ async function run(browser) {
     Object.defineProperty(window,'localStorage',{get(){throw new Error('Unavailable');}});
   });
   await phone.goto(entry);
+  if(output) await phone.screenshot({path:path.join(output,'challenge-mobile.png')});
+  await phone.tap('#casual');
   await phone.tap('#start');
   const touch=await phone.context().newCDPSession(phone);
   const event=(type,points)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:points});

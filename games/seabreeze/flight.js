@@ -42,14 +42,17 @@ const Airmail = (() => {
     const x = point(arc, duration).x;
     const distance = offset(stop, flight.t, speed);
     const error = x - (distance + duration * stop.boat);
-    return { ...arc, x, distance, error, hit: Math.abs(error) <= radius,
+    const hit = Math.abs(error) <= radius;
+    return { ...arc, x, distance, error, hit, cue: hit && !flight.challenge,
       perfect: Math.abs(error) <= radius * .38, ready: distance < 435 };
   }
 
   class Flight {
-    constructor(index) {
+    constructor(index, challenge = false) {
       this.index = index;
-      this.route = routes[index];
+      this.challenge = challenge;
+      const route = routes[index];
+      this.route = challenge ? { ...route, radius: Math.round(route.radius * .8) } : route;
       this.t = this.remainder = this.score = this.combo = this.bestCombo = 0;
       this.delivered = this.perfect = this.collected = this.next = this.vy = 0;
       this.y = this.goal = 245;
@@ -57,21 +60,23 @@ const Airmail = (() => {
       this.finished = false;
       this.events = [];
       this.stamps = [];
-      const { course, interval, speed, winds, heights } = this.route;
+      const { course, interval, winds, heights } = this.route;
       this.stops = [...course].map((kind, i) => {
         const eta = 5.35 + i * interval;
         const boat = kind === 'B' ? (i % 3 === 1 ? 46 : -40) : 0;
         const stop = { kind, eta, boat, y: kind === 'B' ? 550 : (i % 2 ? 513 : 530),
-          wind: winds[i % winds.length], result: 'waiting' };
+          wind: winds[i % winds.length], result: 'waiting', stamped: false };
         for (let n = -1; n <= 1; n++) {
-          this.stamps.push({ time: eta - 2.65 + n * .42, y: heights[i] - 17 + 17 * n * n, taken: false });
+          this.stamps.push({ stop, time: eta - 2.65 + n * .42, y: heights[i] - 17 + 17 * n * n, taken: false });
         }
+        stop.stampDeadline = this.stamps.at(-1).time + 42 / this.route.speed;
         return stop;
       });
       this.endTime = this.stops.at(-1).eta + 2.3;
     }
     get target() { return this.stops[this.next]; }
-    get guide() { return this.target && !this.parcel ? aim(this, this.target) : null; }
+    get needsStamp() { return this.challenge && !!this.target && !this.target.stamped; }
+    get guide() { return this.target && !this.parcel && !this.needsStamp ? aim(this, this.target) : null; }
     get stars() {
       const fraction = this.delivered / this.stops.length;
       if (fraction === 1 && this.collected >= Math.ceil(this.stamps.length / 2)) return 3;
@@ -97,14 +102,14 @@ const Airmail = (() => {
         if (parcel.perfect) this.perfect++;
         this.score += points;
       } else this.combo = 0;
-      this.events.push({ type: result, stop, points, error: parcel?.error });
+      this.events.push({ type: result, stop, points, error: parcel?.error, noStamp: this.needsStamp });
       this.parcel = null;
       this.next++;
     }
     tick(direction) {
       const { speed } = this.route;
       const stop = this.target;
-      const guide = this.index === 0 && this.guide;
+      const guide = !this.challenge && this.index === 0 && this.guide;
       const dt = guide && guide.error >= -112 && guide.error < 80 ? STEP * .60 : STEP;
       this.t += dt;
       if (direction) this.goal = clamp(this.goal + direction * 245 * dt, HIGH, LOW);
@@ -117,12 +122,15 @@ const Airmail = (() => {
         const dx = (stamp.time - this.t) * speed;
         if (dx * dx + (stamp.y - this.y) ** 2 > 42 ** 2) continue;
         stamp.taken = true;
+        stamp.stop.stamped = true;
         this.collected++;
         this.score += 25;
         this.events.push({ type: 'stamp', stamp });
       }
       if (this.parcel) {
         if (this.t >= this.parcel.start + this.parcel.duration) this.settle(this.parcel);
+      } else if (this.needsStamp && this.t > stop.stampDeadline) {
+        this.settle(null);
       } else if (stop && offset(stop, this.t, speed) < -this.route.radius) {
         this.settle(null);
       }

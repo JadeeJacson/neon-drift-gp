@@ -7,15 +7,20 @@
   const scene = Seascape.create(world);
   const keys = new Set();
   const storageKey = 'seabreeze.airmail.v1';
-  const settings = { route: 0, muted: false, scores: [0,0,0], stars: [0,0,0] };
+  // Keep the original route slots so existing casual flights retain their records.
+  const slots = routes.length*2;
+  const recordSlot = () => settings.route + (settings.challenge ? routes.length : 0);
+  const settings = { route: 0, muted: false, challenge: true,
+    scores: Array(slots).fill(0), stars: Array(slots).fill(0) };
 
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
     if (saved) {
       if (Number.isInteger(saved.route) && routes[saved.route]) settings.route = saved.route;
       settings.muted = saved.muted === true;
+      settings.challenge = saved.challenge !== false;
       for (const k of ['scores','stars']) {
-        settings[k] = routes.map((_,i) => Number.isSafeInteger(saved[k]?.[i]) ? Math.max(0,saved[k][i]) : 0);
+        settings[k] = Array.from({length:slots},(_,i) => Number.isSafeInteger(saved[k]?.[i]) ? Math.max(0,saved[k][i]) : 0);
       }
     }
   } catch { /* Disabled or malformed storage should not prevent a flight. */ }
@@ -98,15 +103,18 @@
     document.body.classList.toggle('night', n===2);
     $('index').textContent = 'NO. '+two(n+1)+' / 03　·　'+route.time;
     $('route').textContent = route.name;
-    $('detail').textContent = route.note;
-    $('best').textContent = settings.scores[n] ? '最佳 '+settings.scores[n]+' 分' : route.course.length+' 站待投递';
+    const slot=recordSlot();
+    $('casual').setAttribute('aria-pressed',String(!settings.challenge));
+    $('challenge').setAttribute('aria-pressed',String(settings.challenge));
+    $('detail').textContent = settings.challenge ? '每站先收邮票 · 无绿灯' : route.note;
+    $('best').textContent = settings.scores[slot] ? '最佳 '+settings.scores[slot]+' 分' : route.course.length+' 站待投递';
     $('stars').replaceChildren();
     for(let i=0;i<3;i++) {
       const star=$('collected').previousElementSibling.cloneNode(true);
-      star.classList.toggle('lit', i<settings.stars[n]);
+      star.classList.toggle('lit', i<settings.stars[slot]);
       $('stars').append(star);
     }
-    $('stars').setAttribute('aria-label', settings.stars[n]+' 星');
+    $('stars').setAttribute('aria-label', settings.stars[slot]+' 星');
     if (audio) effect('menu');
     save();
     draw();
@@ -121,7 +129,10 @@
   function start() {
     for(const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     document.activeElement.blur();
-    flight = new Flight(settings.route);
+    flight = new Flight(settings.route, settings.challenge);
+    $('pauseTip').textContent = flight.challenge ?
+      '挂号挑战中，每站至少收一枚本组邮票。白圈对准条纹区或渔船虚线框，单击或按空格投信。' :
+      '上下移动鼠标或按方向键调整高度。看到绿色提示后，点一下或按空格投信。';
     fx = [];
     trail = tipUntil = 0;
     show('flying');
@@ -157,21 +168,26 @@
       const wind=st.wind===0?'静风':(st.wind>0?'顺风 →':'逆风 ←');
       setText('destination',two(f.next+1)+' · '+places[st.kind][0]+'　'+wind+(st.boat ? '　船'+(st.boat>0?'→':'←'):''));
     } else setText('destination','投递结束　·　返航');
-    $('drop').className=g?.hit?'hit':g?.ready?'ready':'';
-    setText('dropText',f.parcel?'飞行中':g?.hit?'投信！':'投信');
-    if (f.t<tipUntil && !g?.hit) return;
+    $('drop').className=g?.cue?'hit':g?.ready?'ready':'';
+    setText('dropText',f.needsStamp?'缺邮票':f.parcel?'飞行中':g?.cue?'投信！':'投信');
+    if (f.t<tipUntil && !g?.cue && !g?.ready) return;
     const action = touch.matches?'点「投信」':'单击或按空格';
     let message = touch.matches?'上下拖动飞机，收集金色邮票':'上下移动鼠标或按 ↑ ↓，收集金色邮票';
-    if(g?.hit) message = '绿灯亮了！'+action;
+    if(g?.cue) message = '绿灯亮了！'+action;
     else if(f.parcel) message = '信件已投出';
     else if(!f.target) message = '最后一站飞过了，准备返航';
+    else if(f.needsStamp) message = (touch.matches?'上下拖动':'鼠标或 ↑ ↓')+'，每站先收一枚邮票';
+    else if(f.challenge) message = !g.ready ? '已贴邮票，靠近后瞄准白圈' :
+      (f.target.boat?'白圈对准虚线框，':'白圈对准条纹区，')+action;
     else if(g?.ready) message = g.error>0?'已飞过落点，下次早一点':'等落点变绿，再'+action;
     else if(f.next>0) message = f.combo>=2 ? '连续送达 '+f.combo+' 站　·　邮票每枚 +25' : '看虚线落点，绿灯时'+action;
     setText('tip', message);
   }
   function drop() {
     if (!active()) return;
-    if (!flight.drop() && flight.target && !flight.parcel) hint('先靠近收信点，等绿灯再投',1.1);
+    if (!flight.drop() && flight.target && !flight.parcel) {
+      hint(flight.needsStamp?'先收本组的一枚邮票':'再靠近收信点一些',1.1);
+    }
     updateHUD();
   }
 
@@ -191,7 +207,7 @@
         continue;
       }
       $('rail').children[f.next-1].className=type;
-      const word=type==='miss' ? (error==null?'错过了':error<0?'投早了':'投晚了') :
+      const word=type==='miss' ? (event.noStamp?'未集票，漏投':error==null?'错过了':error<0?'投早了':'投晚了') :
         (type==='perfect'?'正中！':'送达 ')+ ' +'+points;
       const x=layout.planeX+offset(stop,f.t,f.route.speed);
       fx.push({type,word,t:f.t,x,y:stop.y-49,color:type==='miss'?'#ab3929':'#08735e'});
@@ -218,7 +234,7 @@
     c.font='900 79px "Microsoft YaHei", sans-serif';
     c.fillText(f.route.name,60,197);
     c.font='bold 32px "Microsoft YaHei", sans-serif';
-    c.fillText(f.route.title+'航线   ·   '+f.route.time,66,256);
+    c.fillText(f.route.title+'航线   ·   '+f.route.time+(f.challenge?'   ·   挂号挑战':''),66,256);
     c.fillStyle='#17384b';
     c.font='bold 42px "Microsoft YaHei", sans-serif';
     c.fillText('送达 '+f.delivered+'/'+f.stops.length+'　正中 '+f.perfect+'　邮票 '+f.collected+'/'+f.stamps.length,55,601);
@@ -248,13 +264,13 @@
     c.restore();
   }
   function end() {
-    const f=flight, i=f.index, record=f.score>settings.scores[i];
+    const f=flight, i=recordSlot(), record=f.score>settings.scores[i];
     settings.scores[i]=Math.max(f.score,settings.scores[i]);
     settings.stars[i]=Math.max(f.stars,settings.stars[i]);
     save();
     show('results');
     makeCard(f);
-    $('report').textContent='NO. '+two(i+1)+'　/　'+f.route.name+'　·　'+f.score+' 分';
+    $('report').textContent=(f.challenge?'挂号挑战':'休闲')+'　/　'+f.route.name+'　·　'+f.score+' 分';
     $('headline').textContent=f.delivered===f.stops.length?'每封信都到了！':f.delivered?'收到回信了':'平安返航';
     $('summary').textContent=(record?'新纪录！ ':'')+'最长连送 '+f.bestCombo+' 站　·　'+
       (f.stars===3?'三星航线完成':'全部送达且收集一半邮票可得三星');
@@ -291,6 +307,8 @@
 
   $('prev').onclick=()=>select(settings.route-1);
   $('next').onclick=()=>select(settings.route+1);
+  $('casual').onclick=()=>{ settings.challenge=false; select(settings.route); };
+  $('challenge').onclick=()=>{ settings.challenge=true; select(settings.route); };
   $('start').onclick=$('again').onclick=$('reset').onclick=start;
   $('audio').onclick=()=>{ settings.muted=!settings.muted; sound(); save(); };
   $('guide').onclick=()=>$('help').showModal();
@@ -302,7 +320,7 @@
   $('results').oncancel=e=>{e.preventDefault();leave();};
   $('download').onclick=()=>{
     const a=document.createElement('a');
-    a.download='海风邮局-'+flight.route.name+'-'+flight.score+'.png';
+    a.download='海风邮局-'+flight.route.name+(flight.challenge?'-挂号挑战':'')+'-'+flight.score+'.png';
     a.href=$('card').toDataURL('image/png');
     a.click();
   };

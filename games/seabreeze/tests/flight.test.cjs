@@ -2,8 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { routes, Flight, HIGH, LOW, offset, point } = require('../flight.js');
 
-function fly(index, steer) {
-  const f = new Flight(index);
+function fly(index, steer, challenge=false) {
+  const f = new Flight(index,challenge);
   for (let i=0; i<3600 && !f.finished; i++) {
     steer(f);
     f.advance(1/60);
@@ -16,6 +16,20 @@ function fly(index, steer) {
 }
 
 for (const [index, route] of routes.entries()) {
+  test(route.name+' registered mail remains winnable without aim cues or slowdown', () => {
+    const f=fly(index,f=>{
+      const next=f.stamps.find(s=>!s.taken && s.time>=f.t);
+      if(next) f.goal=next.y;
+      if (!f.guide) return;
+      assert.equal(f.guide.cue,false);
+      if(Math.abs(f.guide.error)<3) assert.equal(f.drop(),true);
+    },true);
+    assert.equal(f.perfect,route.course.length);
+    assert.equal(f.collected,f.stamps.length);
+    assert.equal(f.stars,3);
+    assert.equal(f.route.radius,Math.round(route.radius*.8));
+    assert.equal(new Flight(index).route.radius,route.radius);
+  });
   test(route.name+' can be completed with all stamps and every drop centered', () => {
     const f=fly(index,f=>{
       const next = f.stamps.find(s=>!s.taken && s.time>=f.t);
@@ -73,6 +87,29 @@ for (const [index, route] of routes.entries()) {
     }
   });
 }
+
+test('postage belongs to one stop, skipped groups break the combo and allow recovery', () => {
+  const f=new Flight(0,true);
+  f.advance(4.6);
+  assert.ok(Math.abs(f.t-4.6)<1e-8);
+  assert.equal(f.collected,3);
+  assert.equal(f.drop(),true);
+  f.advance(1);
+  assert.equal(f.combo,1);
+  assert.equal(f.needsStamp,true);
+  f.advance(f.target.stampDeadline-f.t-.02);
+  assert.equal(f.drop(),false);
+  assert.equal(f.guide,null);
+  f.advance(.04);
+  assert.equal(f.events.at(-1).noStamp,true);
+  assert.equal(f.next,2);
+  assert.equal(f.combo,0);
+  f.goal=f.route.heights[2];
+  f.advance(f.target.eta-f.t-.67);
+  assert.ok(f.guide.hit && f.drop());
+  f.advance(1);
+  assert.equal(f.delivered,2);
+});
 
 test('premature and late attempts are distinguishable, a miss resets the combo', () => {
   const f=new Flight(1);
