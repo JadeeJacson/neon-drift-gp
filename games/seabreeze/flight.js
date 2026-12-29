@@ -26,6 +26,31 @@ const Airmail = (() => {
   const LOW = 378, HIGH = 119;
   const offset = (stop, t, speed) => (stop.eta - t) * (speed - stop.boat);
 
+  function dailyRoute(now = new Date()) {
+    // UTC makes the route and postcard date agree across time zones.
+    const day = now.toISOString().slice(0, 10);
+    const dayNumber = Math.floor(now.getTime() / 86400000);
+    const index = ((dayNumber % routes.length) + routes.length) % routes.length;
+    let seed = dayNumber;
+    function pick(size) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return Math.floor(seed / 4294967296 * size);
+    }
+
+    const course = [...'LHVWLHBB'];
+    for (let i = course.length - 1; i > 0; i--) {
+      const j = pick(i + 1);
+      [course[i], course[j]] = [course[j], course[i]];
+    }
+    const winds = Array.from(course, (_, i) => (i % 2 ? -1 : 1) * (22 + pick(53)));
+    const heights = Array.from(course, (_, i) => 155 + (i % 3) * 73 + pick(57));
+    const route = {
+      ...routes[index], course: course.join(''), winds, heights,
+      speed: 190 + pick(31), radius: 61, interval: 4.65
+    };
+    return { day, index, route };
+  }
+
   // Positions along the arc are measured from the release point in the world.
   // The camera and any receiving boat keep moving during the fall.
   function point(arc, seconds) {
@@ -48,11 +73,12 @@ const Airmail = (() => {
   }
 
   class Flight {
-    constructor(index, challenge = false) {
-      this.index = index;
-      this.challenge = challenge;
-      const route = routes[index];
-      this.route = challenge ? { ...route, radius: Math.round(route.radius * .8) } : route;
+    constructor(index, challenge = false, daily = null) {
+      this.index = daily?.index ?? index;
+      this.daily = daily;
+      this.challenge = challenge || !!daily;
+      const route = daily?.route ?? routes[index];
+      this.route = this.challenge ? { ...route, radius: Math.round(route.radius * .8) } : route;
       this.t = this.remainder = this.score = this.combo = this.bestCombo = 0;
       this.delivered = this.perfect = this.collected = this.next = this.vy = 0;
       this.y = this.goal = 245;
@@ -145,6 +171,6 @@ const Airmail = (() => {
     }
   }
 
-  return { routes, places, Flight, point, offset, clamp, LOW, HIGH };
+  return { routes, dailyRoute, places, Flight, point, offset, clamp, LOW, HIGH };
 })();
 if (typeof module !== 'undefined') module.exports = Airmail;

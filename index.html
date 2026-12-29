@@ -113,6 +113,19 @@
         repeating-linear-gradient(90deg, transparent 0 14px, rgba(45,255,243,0.12) 14px 15px),
         linear-gradient(160deg, #3a0a5c, #12041f 60%, #0d1a3a);
     }
+    .art.ice {
+      background:
+        radial-gradient(ellipse at center, #10d6d74d, transparent 62%),
+        repeating-radial-gradient(circle at center, transparent 0 22px, #33e4e24d 23px 24px),
+        linear-gradient(135deg, #060620, #152052);
+      color: #8fffef;
+    }
+    .art.zero {
+      background:
+        repeating-linear-gradient(127deg, transparent 0 20px, #e1a43e1c 21px 22px),
+        radial-gradient(ellipse at 68% 30%, #7e4825, #231830 68%);
+      color: #ffe197;
+    }
     .art.tokyo {
       background:
         linear-gradient(to top, rgba(18,4,31,0.2), transparent 40%),
@@ -218,7 +231,7 @@
     <header>
       <p class="kicker">NEON DRIFT GP · 网页游戏集</p>
       <h1>GAME LAB</h1>
-      <p class="sub">8 款网页游戏，选一款直接开玩。</p>
+      <p class="sub">10 款网页游戏，选一款直接开玩。</p>
     </header>
 
     <main class="grid">
@@ -228,10 +241,38 @@
           <h2>海风邮局 · Seabreeze Airmail</h2>
           <p>开着红色水上飞机穿过晚霞、晴空和星夜。传递每封信，收集沿途的邮票，返航时带走一张有回信的明信片。</p>
           <div class="meta">
-            <span class="chip">3 条航线</span>
+            <span class="chip">每日航线</span>
             <span class="chip">挂号挑战</span>
             <span class="chip">触屏</span>
             <span class="chip">离线可玩</span>
+          </div>
+          <span class="play">开始游玩 →</span>
+        </div>
+      </a>
+
+      <a class="card" href="./games/black-ice-protocol/index.html">
+        <div class="art ice"><span class="tag">生存射击</span><span class="glyph" aria-hidden="true">◈</span></div>
+        <div class="body">
+          <h2>黑冰协议</h2>
+          <p>穿过三个赛博朋克战区，在数据上传完成前活下来。移动躲避、拾取晶片，选择强化来应付不断逼近的敌群。</p>
+          <div class="meta">
+            <span class="chip">自动射击</span>
+            <span class="chip">3 个关卡</span>
+            <span class="chip">触屏</span>
+          </div>
+          <span class="play">开始游玩 →</span>
+        </div>
+      </a>
+
+      <a class="card" href="./games/zero-day/index.html">
+        <div class="art zero"><span class="tag">卡牌策略</span><span class="glyph" aria-hidden="true">▤</span></div>
+        <div class="body">
+          <h2>零日</h2>
+          <p>在四个区段里组牌、选路线、交易和改造。义体能强化牌组，也会消耗人性，每一个节点都要做取舍。</p>
+          <div class="meta">
+            <span class="chip">卡牌 Roguelike</span>
+            <span class="chip">4 种开局</span>
+            <span class="chip">触屏</span>
           </div>
           <span class="play">开始游玩 →</span>
         </div>

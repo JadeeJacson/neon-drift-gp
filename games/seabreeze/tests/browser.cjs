@@ -18,6 +18,15 @@ async function run(browser) {
   page.setDefaultTimeout(6000);
   const shot = async name=>{if(output) await page.screenshot({path:path.join(output,name+'.png')});};
   await page.addInitScript(()=>{
+    const BrowserDate = Date;
+    let fixedTime;
+    window.setTestDate = iso => { fixedTime = BrowserDate.parse(iso); };
+    window.Date = class extends BrowserDate {
+      constructor(...args) {
+        super(...(args.length || fixedTime === undefined ? args : [fixedTime]));
+      }
+      static now() { return fixedTime ?? BrowserDate.now(); }
+    };
     const queue=[];
     let clock=100;
     window.requestAnimationFrame=callback=>queue.push(callback);
@@ -154,6 +163,36 @@ async function run(browser) {
   await click('#again');
   assert.equal(await mode(),'flying');
   assert.equal(await page.textContent('#score'),'0000');
+  await press('Escape');
+  await click('#quit');
+  const regularBest = await page.textContent('#best');
+  await page.evaluate(() => window.setTestDate('2027-01-01T23:59:59Z'));
+  await click('#daily');
+  assert.ok(await page.isDisabled('#next'));
+  assert.match(await page.textContent('#index'),/2027-01-01/);
+  await click('#start');
+  assert.equal(await page.locator('#rail i').count(),8);
+  await page.evaluate(() => window.setTestDate('2027-01-02T00:00:00Z'));
+  await step(420);
+  assert.ok(await page.isVisible('#results'));
+  assert.match(await page.textContent('#report'),/2027-01-01/);
+  const [postcard] = await Promise.all([page.waitForEvent('download'),click('#download')]);
+  assert.match(postcard.suggestedFilename(), /每日-2027-01-01-\d+\.png$/);
+  const savedDaily = await page.evaluate(() => ({
+    flown: JSON.parse(localStorage.getItem('seabreeze.daily.v1.2027-01-01')),
+    upcoming: localStorage.getItem('seabreeze.daily.v1.2027-01-02')
+  }));
+  assert.ok(Number.isInteger(savedDaily.flown.score));
+  assert.equal(savedDaily.upcoming, null);
+  await click('#other');
+  assert.match(await page.textContent('#index'),/2027-01-02/);
+  assert.equal(await page.textContent('#best'),'8 站待投递');
+  await click('#casual');
+  assert.equal(await page.textContent('#best'),regularBest);
+  await page.evaluate(() => window.setTestDate('2027-01-01T20:00:00Z'));
+  await click('#daily');
+  assert.equal(await page.textContent('#best'),'当日最佳 '+savedDaily.flown.score+' 分');
+  console.log('DAILY_OK stations=8 rollover=1 datedRecord=1 datedDownload=1');
   await page.close();
 
   const phone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});

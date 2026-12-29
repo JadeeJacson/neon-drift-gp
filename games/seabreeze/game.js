@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const { routes, places, Flight, offset, clamp, HIGH, LOW } = Airmail;
+  const { routes, dailyRoute, places, Flight, offset, clamp, HIGH, LOW } = Airmail;
   const $ = id => document.getElementById(id);
   const world = $('world');
   const scene = Seascape.create(world);
@@ -10,7 +10,7 @@
   // Keep the original route slots so existing casual flights retain their records.
   const slots = routes.length*2;
   const recordSlot = () => settings.route + (settings.challenge ? routes.length : 0);
-  const settings = { route: 0, muted: false, challenge: true,
+  const settings = { route: 0, muted: false, challenge: true, daily: false,
     scores: Array(slots).fill(0), stars: Array(slots).fill(0) };
 
   try {
@@ -19,6 +19,7 @@
       if (Number.isInteger(saved.route) && routes[saved.route]) settings.route = saved.route;
       settings.muted = saved.muted === true;
       settings.challenge = saved.challenge !== false;
+      settings.daily = saved.daily === true;
       for (const k of ['scores','stars']) {
         settings[k] = Array.from({length:slots},(_,i) => Number.isSafeInteger(saved[k]?.[i]) ? Math.max(0,saved[k][i]) : 0);
       }
@@ -28,8 +29,25 @@
     try { localStorage.setItem(storageKey, JSON.stringify(settings)); }
     catch { /* Continue with in-memory records. */ }
   }
+  const dailyKey = day => 'seabreeze.daily.v1.' + day;
+  function dailyRecord(day) {
+    try {
+      const result = JSON.parse(localStorage.getItem(dailyKey(day)));
+      if (Number.isSafeInteger(result?.score) && result.score >= 0 &&
+          Number.isInteger(result.stars) && result.stars >= 0 && result.stars <= 3) return result;
+    } catch { /* A disabled or invalid record can be ignored. */ }
+    return null;
+  }
+  const dailyRecords = new Map();
+  function bestDaily(day) {
+    const local = dailyRecords.get(day);
+    const stored = dailyRecord(day);
+    if (!local || !stored) return local || stored;
+    return { score: Math.max(local.score, stored.score), stars: Math.max(local.stars, stored.stars) };
+  }
 
   let mode = 'home', flight = null, fx = [], pointer = null;
+  let dailyPreview = null;
   let layout, previous = 0, seconds = 0, trail = 0, tipUntil = 0;
   const two = number => String(number).padStart(2,'0');
   const active = () => mode === 'flying';
@@ -99,22 +117,31 @@
 
   function select(index) {
     const n = settings.route = (index+routes.length) % routes.length;
-    const route = routes[n];
-    document.body.classList.toggle('night', n===2);
-    $('index').textContent = 'NO. '+two(n+1)+' / 03　·　'+route.time;
+    dailyPreview = settings.daily ? dailyRoute() : null;
+    const route = dailyPreview?.route ?? routes[n];
+    const previewIndex = dailyPreview?.index ?? n;
+    document.body.classList.toggle('night', previewIndex===2);
+    $('index').textContent = dailyPreview ? dailyPreview.day+' · UTC' : 'NO. '+two(n+1)+' / 03　·　'+route.time;
     $('route').textContent = route.name;
     const slot=recordSlot();
-    $('casual').setAttribute('aria-pressed',String(!settings.challenge));
-    $('challenge').setAttribute('aria-pressed',String(settings.challenge));
-    $('detail').textContent = settings.challenge ? '每站先收邮票 · 无绿灯' : route.note;
-    $('best').textContent = settings.scores[slot] ? '最佳 '+settings.scores[slot]+' 分' : route.course.length+' 站待投递';
+    const dailyBest = dailyPreview && bestDaily(dailyPreview.day);
+    const score = dailyPreview ? dailyBest?.score : settings.scores[slot] || undefined;
+    const stars = dailyPreview ? dailyBest?.stars ?? 0 : settings.stars[slot];
+    $('casual').setAttribute('aria-pressed',String(!settings.daily && !settings.challenge));
+    $('challenge').setAttribute('aria-pressed',String(!settings.daily && settings.challenge));
+    $('daily').setAttribute('aria-pressed',String(settings.daily));
+    $('prev').disabled = $('next').disabled = settings.daily;
+    $('detail').textContent = dailyPreview ? '8 站 · 变风 · 两艘渔船' :
+      settings.challenge ? '每站先收邮票 · 无绿灯' : route.note;
+    $('best').textContent = score === undefined ? route.course.length+' 站待投递' :
+      (dailyPreview ? '当日最佳 ' : '最佳 ')+score+' 分';
     $('stars').replaceChildren();
     for(let i=0;i<3;i++) {
       const star=$('collected').previousElementSibling.cloneNode(true);
-      star.classList.toggle('lit', i<settings.stars[slot]);
+      star.classList.toggle('lit', i<stars);
       $('stars').append(star);
     }
-    $('stars').setAttribute('aria-label', settings.stars[slot]+' 星');
+    $('stars').setAttribute('aria-label', stars+' 星');
     if (audio) effect('menu');
     save();
     draw();
@@ -129,7 +156,9 @@
   function start() {
     for(const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     document.activeElement.blur();
-    flight = new Flight(settings.route, settings.challenge);
+    // A retry keeps the route that was started, even across UTC midnight.
+    const daily = settings.daily ? flight?.daily ?? dailyRoute() : null;
+    flight = new Flight(settings.route, settings.challenge, daily);
     $('pauseTip').textContent = flight.challenge ?
       '挂号挑战中，每站至少收一枚本组邮票。白圈对准条纹区或渔船虚线框，单击或按空格投信。' :
       '上下移动鼠标或按方向键调整高度。看到绿色提示后，点一下或按空格投信。';
@@ -234,7 +263,9 @@
     c.font='900 79px "Microsoft YaHei", sans-serif';
     c.fillText(f.route.name,60,197);
     c.font='bold 32px "Microsoft YaHei", sans-serif';
-    c.fillText(f.route.title+'航线   ·   '+f.route.time+(f.challenge?'   ·   挂号挑战':''),66,256);
+    const subtitle = f.daily ? '每日航线  '+f.daily.day+' UTC' :
+      f.route.title+'航线   ·   '+f.route.time+(f.challenge?'   ·   挂号挑战':'');
+    c.fillText(subtitle,66,256);
     c.fillStyle='#17384b';
     c.font='bold 42px "Microsoft YaHei", sans-serif';
     c.fillText('送达 '+f.delivered+'/'+f.stops.length+'　正中 '+f.perfect+'　邮票 '+f.collected+'/'+f.stamps.length,55,601);
@@ -264,13 +295,27 @@
     c.restore();
   }
   function end() {
-    const f=flight, i=recordSlot(), record=f.score>settings.scores[i];
-    settings.scores[i]=Math.max(f.score,settings.scores[i]);
-    settings.stars[i]=Math.max(f.stars,settings.stars[i]);
-    save();
+    const f=flight;
+    let record;
+    if (f.daily) {
+      const day = f.daily.day;
+      const best = bestDaily(day);
+      record = !best || f.score > best.score;
+      const next = { score: Math.max(f.score, best?.score ?? 0), stars: Math.max(f.stars, best?.stars ?? 0) };
+      dailyRecords.set(day, next);
+      try { localStorage.setItem(dailyKey(day), JSON.stringify(next)); }
+      catch { /* The record remains available for this session. */ }
+    } else {
+      const slot=recordSlot();
+      record=f.score>settings.scores[slot];
+      settings.scores[slot]=Math.max(f.score,settings.scores[slot]);
+      settings.stars[slot]=Math.max(f.stars,settings.stars[slot]);
+      save();
+    }
     show('results');
     makeCard(f);
-    $('report').textContent=(f.challenge?'挂号挑战':'休闲')+'　/　'+f.route.name+'　·　'+f.score+' 分';
+    const modeLabel = f.daily ? '每日航线 '+f.daily.day : f.challenge ? '挂号挑战' : '休闲';
+    $('report').textContent=modeLabel+'　/　'+f.route.name+'　·　'+f.score+' 分';
     $('headline').textContent=f.delivered===f.stops.length?'每封信都到了！':f.delivered?'收到回信了':'平安返航';
     $('summary').textContent=(record?'新纪录！ ':'')+'最长连送 '+f.bestCombo+' 站　·　'+
       (f.stars===3?'三星航线完成':'全部送达且收集一半邮票可得三星');
@@ -278,7 +323,7 @@
   }
 
   function draw() {
-    layout=scene.render({index:settings.route, seconds, flight, fx});
+    layout=scene.render({index:flight?.index ?? dailyPreview?.index ?? settings.route, seconds, flight, fx});
   }
   function resize() {
     const dpr=Math.min(devicePixelRatio||1, 2, 2360/world.clientWidth);
@@ -307,8 +352,9 @@
 
   $('prev').onclick=()=>select(settings.route-1);
   $('next').onclick=()=>select(settings.route+1);
-  $('casual').onclick=()=>{ settings.challenge=false; select(settings.route); };
-  $('challenge').onclick=()=>{ settings.challenge=true; select(settings.route); };
+  $('casual').onclick=()=>{ settings.daily=false; settings.challenge=false; select(settings.route); };
+  $('challenge').onclick=()=>{ settings.daily=false; settings.challenge=true; select(settings.route); };
+  $('daily').onclick=()=>{ settings.daily=true; select(settings.route); };
   $('start').onclick=$('again').onclick=$('reset').onclick=start;
   $('audio').onclick=()=>{ settings.muted=!settings.muted; sound(); save(); };
   $('guide').onclick=()=>$('help').showModal();
@@ -320,7 +366,8 @@
   $('results').oncancel=e=>{e.preventDefault();leave();};
   $('download').onclick=()=>{
     const a=document.createElement('a');
-    a.download='海风邮局-'+flight.route.name+(flight.challenge?'-挂号挑战':'')+'-'+flight.score+'.png';
+    const modeSuffix = flight.daily ? '-每日-'+flight.daily.day : flight.challenge ? '-挂号挑战' : '';
+    a.download='海风邮局-'+flight.route.name+modeSuffix+'-'+flight.score+'.png';
     a.href=$('card').toDataURL('image/png');
     a.click();
   };
@@ -350,8 +397,8 @@
     if(e.altKey || e.ctrlKey || e.metaKey || $('help').open || mode==='results') return;
     if(mode==='home') {
       if(e.repeat) return;
-      if(e.code==='ArrowRight') select(settings.route+1);
-      if(e.code==='ArrowLeft') select(settings.route-1);
+      if(!settings.daily && e.code==='ArrowRight') select(settings.route+1);
+      if(!settings.daily && e.code==='ArrowLeft') select(settings.route-1);
       if((e.code==='Enter'||e.code==='Space') && document.activeElement===document.body) {
         e.preventDefault();
         start();
@@ -373,6 +420,9 @@
   window.addEventListener('resize',resize);
   resize();
   select(settings.route);
+  setInterval(() => {
+    if (mode === 'home' && settings.daily && dailyPreview?.day !== dailyRoute().day) select(settings.route);
+  }, 15000);
   if (settings.muted) sound();
   requestAnimationFrame(frame);
 })();

@@ -1,9 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { routes, Flight, HIGH, LOW, offset, point } = require('../flight.js');
+const { routes, dailyRoute, Flight, HIGH, LOW, offset, point } = require('../flight.js');
 
-function fly(index, steer, challenge=false) {
-  const f = new Flight(index,challenge);
+function fly(index, steer, challenge=false, daily=null) {
+  const f = new Flight(index,challenge,daily);
   for (let i=0; i<3600 && !f.finished; i++) {
     steer(f);
     f.advance(1/60);
@@ -14,6 +14,33 @@ function fly(index, steer, challenge=false) {
   assert.equal(f.parcel, null);
   return f;
 }
+
+test('the daily route is shared by UTC date and changes at midnight', () => {
+  const east = dailyRoute(new Date('2027-01-02T07:59:59+08:00'));
+  const west = dailyRoute(new Date('2027-01-01T15:59:59-08:00'));
+  const next = dailyRoute(new Date('2027-01-02T00:00:00Z'));
+  assert.deepEqual(east, west);
+  assert.equal(east.day, '2027-01-01');
+  assert.equal(next.day, '2027-01-02');
+  assert.notDeepEqual(east.route.course, next.route.course);
+});
+
+test('a year of daily courses permits all deliveries and three stars', () => {
+  const firstDay = Date.UTC(2027, 0, 1);
+  for (let i=0; i<365; i++) {
+    const daily = dailyRoute(new Date(firstDay + i * 86400000));
+    const f = fly(daily.index, flight => {
+      const nextStamp = flight.stamps.find(stamp => !stamp.taken && stamp.time >= flight.t);
+      if (nextStamp) flight.goal = nextStamp.y;
+      const guide = flight.guide;
+      if (guide?.ready && Math.abs(guide.error) <= 3) flight.drop();
+    }, false, daily);
+    assert.equal(f.challenge, true);
+    assert.equal(f.stops.filter(stop => stop.boat).length, 2);
+    assert.equal(f.delivered, 8, daily.day);
+    assert.equal(f.stars, 3, daily.day);
+  }
+});
 
 for (const [index, route] of routes.entries()) {
   test(route.name+' registered mail remains winnable without aim cues or slowdown', () => {
