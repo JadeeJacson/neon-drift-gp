@@ -1,0 +1,10 @@
+{
+  "game": "black-ice-protocol",
+  "version": "0.4.0",
+  "source_repository": "https://github.com/JadeeJacson/black-ice-protocol",
+  "source_commit": "17a97b7ccc53d3663af466f6a1c76310fe3401c6",
+  "built_from": "src/data/story.ts GAME_VERSION v0.4, committed upstream",
+  "artifact": "assets/index-DFCI5jZA.js",
+  "artifact_sha256": "56a19a0c2fb1087bb730f3668646da5bdde2e153892cb9c11fecb1d081823fd3",
+  "built_on": "2026-12-29"
+}

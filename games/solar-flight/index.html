@@ -92,11 +92,19 @@ body.view3p #chip{display:block}
 #load .ring{width:46px;height:46px;border:3px solid rgba(80,180,255,0.2);border-top-color:#5cf;border-radius:50%;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 #load small{color:#456;font-size:.6em;max-width:70vw;text-align:center;line-height:1.6}
+
+/* ===== v1.1 expedition layer ===== */
+#taskbar{position:absolute;top:78px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:min(680px,90vw);padding:8px 12px;color:#c8e8ff;background:rgba(3,12,28,.76);border:1px solid rgba(92,204,255,.22);border-radius:10px;backdrop-filter:blur(8px);font-size:.78em;box-shadow:0 8px 32px rgba(0,0,0,.22)}
+#taskbar b{color:#ffd35e;font-weight:700}.task-copy{min-width:0}.task-copy strong{display:block;color:#fff;font-size:1.05em}.task-copy span{display:block;color:#81a5bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.task-meter{width:90px;height:5px;background:#142a40;border-radius:4px;overflow:hidden}.task-meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4fe3bb,#ffd35e);transition:width .2s}.task-save{border:0;border-radius:6px;padding:5px 8px;color:#bff7e4;background:rgba(60,190,160,.14);cursor:pointer;white-space:nowrap}.task-save:hover{background:rgba(60,190,160,.28)}
+#touchpad{display:none;position:absolute;inset:auto 12px 12px;justify-content:space-between;align-items:end;gap:12px}.touch-cluster{display:grid;grid-template-columns:repeat(3,44px);gap:6px}.touch-btn{width:44px;height:44px;border:1px solid rgba(127,233,200,.4);border-radius:10px;background:rgba(5,25,32,.78);color:#bff7e4;font-weight:700;touch-action:none}.touch-btn:active{background:rgba(73,216,185,.35)}.touch-actions{display:flex;gap:6px;align-items:end}.touch-actions .touch-btn{width:54px}
+#onboard[hidden]{display:none}#onboard{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,3,12,.72);z-index:10000;padding:20px}.onboard-card{max-width:480px;padding:24px 26px;border:1px solid rgba(110,220,255,.4);border-radius:16px;background:linear-gradient(150deg,rgba(6,24,50,.96),rgba(4,12,28,.96));box-shadow:0 20px 80px rgba(0,0,0,.5)}.onboard-card h1{margin:0 0 8px;font-size:1.65rem;color:#e5f7ff}.onboard-card p{margin:8px 0;color:#9db9ca;line-height:1.65}.onboard-card ul{padding-left:20px;color:#c8e8ff;line-height:1.8}.onboard-card button{margin-top:12px;border:1px solid #5fe3c4;border-radius:8px;padding:10px 16px;background:rgba(80,220,185,.16);color:#d8fff4;font-weight:700;cursor:pointer}
+@media (max-width:700px){#nav{top:6px;max-width:78vw;max-height:46px;overflow:hidden}#tbar{top:58px;left:8px}#taskbar{top:108px;font-size:.7em;gap:8px}.task-meter{width:56px}#hlp{display:none}#touchpad{display:flex}body.view1p #touchpad{display:flex}.gauge{left:12px;bottom:74px;width:170px}.ro{right:12px;bottom:74px}.pn{font-size:.9em}#info{right:8px;top:138px;width:min(290px,calc(100vw - 16px));max-height:46vh}}
 </style>
 </head>
 <body class="view3p">
 <div id="load"><div class="ring"></div><div id="ldtxt">🚀 正在启动引擎…</div><small id="ldsub">首次加载 3D 引擎（three.js）可能需要数秒，请稍候</small></div>
 <div id="hud">
+  <div id="taskbar" role="status" aria-live="polite"><div class="task-copy"><strong id="taskTitle">任务准备中</strong><span id="taskDetail">正在载入太阳系导航</span></div><div class="task-meter" aria-hidden="true"><i id="taskFill"></i></div><button class="task-save" id="saveNow" type="button">保存进度</button></div>
   <div id="tbar"></div>
   <div id="nav"></div>
   <div id="info" class="pn"></div>
@@ -124,8 +132,13 @@ body.view3p #chip{display:block}
     <div id="toast"></div>
   </div>
   <div id="chip"></div>
+  <div id="touchpad" aria-label="触屏驾驶控制">
+    <div class="touch-cluster"><span></span><button class="touch-btn" data-key="w">▲</button><span></span><button class="touch-btn" data-key="a">◀</button><button class="touch-btn" data-key="s">▼</button><button class="touch-btn" data-key="d">▶</button></div>
+    <div class="touch-actions"><button class="touch-btn" data-action="view">视角</button><button class="touch-btn" data-action="boost" data-key="shift">加力</button><button class="touch-btn" data-action="cut">引擎</button></div>
+  </div>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<div id="onboard" hidden><div class="onboard-card"><h1>Solar Flight · 远征简报</h1><p>驾驶探测艇完成 5 段太阳系任务。接近目标会自动结算，推进时注意燃料和碰撞。</p><ul><li>桌面使用 WASD、拖拽和滚轮</li><li>手机使用底部触屏控制</li><li>任务、设置和发现进度会保存在本机</li></ul><button id="onboardStart" type="button">开始远征</button></div></div>
+<script src="./vendor/three.min.js"></script>
 <script>
 // ============================================================
 //  🚀 星际航行模拟器  Solar Flight Simulator
@@ -506,6 +519,7 @@ function curScale() { return paused ? 0 : SPEEDS[spdI]; }
 function refreshUI() {
   const sp = document.getElementById('spd'); if (sp) sp.textContent = paused ? '⏸' : '×' + SPEEDS[spdI];
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('act', b.dataset.id === MISSIONS[missionIdx]?.id));
+  updateTaskbar();
 }
 
 function select(id) { selId = id; showInfo(id); }
@@ -520,6 +534,38 @@ function showInfo(id) {
 
 // ===== 任务系统 =====
 let allDone = false;
+const SOLAR_SAVE_KEY = 'solar-flight.save.v2';
+let saveNoticeTimer = 0;
+function persistSave(notice = false) {
+  try {
+    localStorage.setItem(SOLAR_SAVE_KEY, JSON.stringify({ version: 2, missionIdx, missionDone, allDone, savedAt: new Date().toISOString() }));
+    if (notice) {
+      const button = document.getElementById('saveNow');
+      if (button) { button.textContent = '已保存'; clearTimeout(saveNoticeTimer); saveNoticeTimer = setTimeout(() => { button.textContent = '保存进度'; }, 1200); }
+    }
+  } catch (_) {}
+}
+function restoreSave() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SOLAR_SAVE_KEY));
+    if (data?.version === 2) {
+      missionIdx = Math.max(0, Math.min(MISSIONS.length, Number(data.missionIdx) || 0));
+      missionDone = Math.max(0, Math.min(MISSIONS.length, Number(data.missionDone) || 0));
+      allDone = data.allDone === true || missionIdx >= MISSIONS.length;
+    }
+  } catch (_) {}
+}
+function updateTaskbar() {
+  const title = document.getElementById('taskTitle');
+  const detail = document.getElementById('taskDetail');
+  const fill = document.getElementById('taskFill');
+  if (!title || !detail || !fill) return;
+  if (allDone) { title.textContent = '远征完成 · 自由探索'; detail.textContent = '全部任务完成，点击天体查看资料'; fill.style.width = '100%'; return; }
+  const mission = MISSIONS[missionIdx];
+  title.textContent = `任务 ${missionIdx + 1}/${MISSIONS.length} · ${mission.name}`;
+  detail.textContent = `抵达 ${DB[mission.id]?.n || mission.id} 附近 ${mission.range} 单位内`;
+  fill.style.width = `${Math.round((missionDone / MISSIONS.length) * 100)}%`;
+}
 function missionTarget() { return allDone ? null : AB[MISSIONS[missionIdx].id]; }
 function updateMission() {
   if (allDone) return;
@@ -533,6 +579,7 @@ function completeMission(m) {
   toast('✔ 任务完成：' + m.name + ' · 燃料已补满');
   missionIdx++;
   if (missionIdx >= MISSIONS.length) { allDone = true; toast('🛰 全部任务完成，自由探索太阳系！'); }
+  persistSave(true);
   refreshUI();
 }
 
@@ -542,6 +589,7 @@ function placeShipAtStart() {
   ship.yaw = 0; ship.pitch = 0; ship.roll = 0; ship.fuel = 100; ship.engineCut = false; ship.throttle = 0.5;
   const e = new THREE.Euler(0, 0, 0, 'YXZ'); ship.quat.setFromEuler(e);
   camera.position.set(0, 28, 158); camera.lookAt(0, 0, 0);
+  persistSave();
 }
 
 const _fwd = new THREE.Vector3(), _rgt = new THREE.Vector3(), _up = new THREE.Vector3(), _acc = new THREE.Vector3(), _tmp = new THREE.Vector3(), _eye = new THREE.Vector3(), _des = new THREE.Vector3(), _look = new THREE.Vector3();
@@ -732,6 +780,26 @@ function initInput() {
   });
   window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  document.querySelectorAll('[data-key]').forEach(button => {
+    const key = button.dataset.key;
+    const down = event => { event.preventDefault(); keys[key] = true; button.setPointerCapture?.(event.pointerId); };
+    const up = event => { event.preventDefault(); keys[key] = false; };
+    button.addEventListener('pointerdown', down);
+    button.addEventListener('pointerup', up);
+    button.addEventListener('pointercancel', up);
+    button.addEventListener('pointerleave', up);
+  });
+  document.querySelector('[data-action="view"]')?.addEventListener('click', toggleView);
+  document.querySelector('[data-action="cut"]')?.addEventListener('click', () => { ship.engineCut = !ship.engineCut; });
+  document.getElementById('saveNow')?.addEventListener('click', () => persistSave(true));
+  document.getElementById('onboardStart')?.addEventListener('click', () => {
+    localStorage.setItem('solar-flight.onboard.v1', '1');
+    document.getElementById('onboard').hidden = true;
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { paused = true; persistSave(); }
+    else { paused = false; refreshUI(); }
+  });
 }
 const keys = {};
 
@@ -754,30 +822,23 @@ function loop(t) {
 
 // ===== 启动（含 three.js 备用 CDN 降级与看门狗） =====
 function startGame() {
-  try { build(); }
+  try { restoreSave(); build();
+    const onboard = document.getElementById('onboard');
+    if (onboard && !localStorage.getItem('solar-flight.onboard.v1')) onboard.hidden = false;
+  }
   catch (err) { showFatal(err); }
 }
 function showFatal(err) {
   const l = document.getElementById('load'); l.style.opacity = '1'; l.style.display = 'flex';
   l.innerHTML = '<div style="color:#ff8">⚠ 初始化失败</div><small style="color:#f88">' + (err && err.message ? err.message : err) + '</small><small>请刷新页面重试，或检查浏览器是否支持 WebGL</small>';
 }
-function loadFallback(list, i, ok, fail) {
-  if (i >= list.length) return fail();
-  const s = document.createElement('script'); s.src = list[i];
-  s.onload = () => window.THREE ? ok() : loadFallback(list, i + 1, ok, fail);
-  s.onerror = () => loadFallback(list, i + 1, ok, fail);
-  document.head.appendChild(s);
-}
 function boot() {
   // 加载计时反馈，避免慢网下误以为卡死
   let sec = 0; const sub = document.getElementById('ldsub');
   const tk = setInterval(() => { sec++; if (sub && !loaded) sub.textContent = '首次加载 3D 引擎，已等待 ' + sec + 's…（网络较慢请耐心等待）'; if (loaded) clearInterval(tk); }, 1000);
   if (window.THREE) return startGame();
-  document.getElementById('ldtxt').textContent = '📡 主源较慢，切换备用源…';
-  loadFallback(['https://unpkg.com/three@0.128.0/build/three.min.js', 'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'], 0, startGame, () => {
-    const l = document.getElementById('load'); l.style.opacity = '1';
-    l.innerHTML = '<div style="color:#ff8">⚠ 无法加载 3D 引擎</div><small>three.js CDN 连接失败，请检查网络后刷新重试</small>';
-  });
+  const l = document.getElementById('load'); l.style.opacity = '1';
+  l.innerHTML = '<div style="color:#ff8">⚠ 本地 3D 引擎加载失败</div><small>请刷新页面，或使用支持 WebGL 的浏览器</small>';
 }
 boot();
 </script>
