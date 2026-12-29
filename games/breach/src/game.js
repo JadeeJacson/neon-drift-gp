@@ -22855,8 +22855,8 @@ void main() {
     var it = s => document.getElementById(s),
         Jo = new URLSearchParams(location.search).has("qa"),
         Me = new yo;
-    Me.background = new Lt("#75888a");
-    Me.fog = new xo("#879594", .0038);
+    Me.background = new Lt("#22343a");
+    Me.fog = new xo("#71878b", .0032);
     var bt = new Je(61, innerWidth / innerHeight, .12, 750);
     bt.rotation.order = "YXZ";
     bt.position.set(37, 9, 49);
@@ -22873,7 +22873,7 @@ void main() {
     tn.shadowMap.autoUpdate = !1;
     tn.shadowMap.needsUpdate = !0;
     tn.toneMapping = gr;
-    tn.toneMappingExposure = 1.05;
+    tn.toneMappingExposure = 1.14;
     tn.info.autoReset = !1;
     document.body.prepend(tn.domElement);
     var zr = new Dc(tn);
@@ -22881,8 +22881,8 @@ void main() {
     var cm = new Rr(new Pt(innerWidth, innerHeight), .22, .45, 1.25);
     zr.addPass(cm);
     zr.addPass(new Uc);
-    Me.add(new Co("#d6e9f0", "#4c4a3b", 2.2));
-    var Us = new Ro("#ffcf9a", 4.1);
+    Me.add(new Co("#e7f5ff", "#384c4f", 2.45));
+    var Us = new Ro("#ffd6a0", 4.6);
     Us.position.set(-42, 75, 25);
     Us.castShadow = !0;
     Us.shadow.mapSize.set(2048, 2048);
