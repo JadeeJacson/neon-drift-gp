@@ -39,7 +39,9 @@ def main() -> None:
     out = template.replace("{{GAME_SCRIPT}}", game_z)
     if TITLE_OLD in out:
         out = out.replace(TITLE_OLD, TITLE_NEW)
-    OUT.write_text(out, encoding="utf-8")
+    # Keep the checked-in offline bundle stable across Linux and Windows builds.
+    out_bytes = out.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8")
+    OUT.write_bytes(out_bytes)
     print(f"built {OUT.name}: {len(out)} bytes (zen {len(zen)} bytes injected)")
 
 
